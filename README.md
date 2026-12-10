@@ -3,7 +3,7 @@
 Durable **git**.
 
 dgit is a git server for Cloudflare Workers and for your own machines
-with [celld](https://celld.dev). Each repository is a Durable Object: a
+with [workerd](https://github.com/cloudflare/workerd). Each repository is a Durable Object: a
 small server with a name and a private SQLite database that holds the
 repository's objects and refs, speaks the git smart HTTP protocol to a
 stock git client, and renders a cgit-style web interface. There is no
@@ -73,25 +73,33 @@ Building a full-history clone of a repository with millions of objects
 can exceed the CPU bound the first time — once such a clone is cached in
 R2 it streams from the Worker without rebuilding, and shallow and
 incremental fetches of the same repository are fine regardless. The
-largest repositories belong on celld.
+largest repositories belong on your own workerd.
 
-## Self-host on celld
+## Self-host on workerd
 
-celld runs the same Worker against a bucket you own, with none of the
-managed platform's request bounds. Set a real `GIT_TOKEN` var in
-`wrangler.celld.jsonc` first:
+[workerd](https://github.com/cloudflare/workerd) runs the same Worker on any
+machine. workerd is a single static binary; if it is not on your `PATH`, put it
+somewhere like `~/bin`. Set a real `GIT_TOKEN` var in `wrangler.workerd.jsonc`
+first:
 
 ```sh
-celld deploy wrangler.celld.jsonc --bucket s3://my-cells --endpoint https://...
-CELLD_V8_HEAP_LIMIT_MB=4096 CELLD_LTX_DURABILITY_TIMEOUT_SECS=180 \
-celld --bucket s3://my-cells --endpoint https://... \
-  --listen 0.0.0.0:8080 --internal-listen 10.0.0.1:8081 --advertise 10.0.0.1:8081
+workerd serve wrangler.workerd.jsonc --experimental -s http=*:8080
 ```
 
-Each repository's SQLite database replicates to the bucket; nodes are
-disposable, and a killed node's repositories come back bit-identical.
-The heap and durability-deadline variables give large single-cell
-ingests the room the defaults do not.
+`--experimental` enables the Cache API and R2 API, which dgit's web pages use
+on the machine like they do on Cloudflare. Every repository's SQLite database
+lives under `.wrangler/state/workerd/` by default; point it somewhere durable
+and restart-safe with `--data-dir`:
+
+```sh
+workerd serve wrangler.workerd.jsonc --experimental \
+  -s http=0.0.0.0:8080 --data-dir /var/lib/dgit
+```
+
+esbuild (`npm i -D esbuild`, or `WORKERD_ESBUILD` pointing at it) bundles the
+TypeScript source. To run several machines as one server, each Durable Object
+pinned to a machine and any machine routing to it, pass `--cluster-addr` and an
+object-store bucket — see `workerd serve --help`.
 
 ## Build on dgit
 

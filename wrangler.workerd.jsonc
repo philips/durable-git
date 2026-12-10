@@ -1,0 +1,32 @@
+{
+  // Self-host config (workerd). Identical to wrangler.jsonc except there is
+  // no PACK_CACHE binding (workerd's R2 is experimental; remove the binding
+  // to run the SQLite-only path) and GIT_TOKEN rides as a var.
+  // For a real server, change the token before deploying.
+  // NOTE: the script name stays "git-cells" — Durable Object data is bound
+  // to it, and renaming would orphan every hosted repository.
+  "name": "git-cells",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "REPO", "class_name": "RepoCell" },
+      { "name": "REGISTRY", "class_name": "Registry" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RepoCell", "Registry"] }
+  ],
+  // Optional: with PACK_CACHE bound, pushed pack bytes are stored in R2 (off the
+  // DO's SQLite) and full clones are served straight from R2 by the Worker.
+  // Remove this binding to fall back to the SQLite-only path (as on celld).
+  "r2_buckets": [
+    { "binding": "PACK_CACHE", "bucket_name": "dgit-pack-cache" }
+  ],
+  "vars": {
+    "SITE_NAME": "dgit",
+    "SITE_DESC": "a fast webinterface for the git dscm, self-hosted on workerd",
+    "SITE_OWNER": "",
+    "GIT_TOKEN": "devtoken"
+  }
+}
